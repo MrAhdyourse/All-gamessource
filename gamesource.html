@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galactic Odyssey</title>
+    <!-- Memuat font dari Google Fonts untuk tampilan yang lebih baik -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Memuat Tone.js untuk efek suara prosedural -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+
+    <style>
+        /* CSS untuk tata letak dan antarmuka pengguna (UI) */
+        :root {
+            --primary-color: #00f2ff;
+            --danger-color: #ff4d4d;
+            --scrap-color: #ffd700;
+            --background-color: #0a0a1a;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--background-color);
+            color: white;
+            font-family: 'Roboto', sans-serif;
+            overflow: hidden; /* Mencegah scroll bar */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            background: radial-gradient(ellipse at center, #1b2735 0%, #090a0f 100%);
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(10, 10, 26, 0.85);
+            backdrop-filter: blur(5px);
+            font-family: 'Orbitron', sans-serif;
+            text-align: center;
+            color: var(--primary-color);
+            text-shadow: 0 0 10px var(--primary-color);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .ui-overlay h1 {
+            font-size: 5rem;
+            margin: 0;
+            letter-spacing: 5px;
+        }
+
+        .ui-overlay p {
+            font-size: 1.5rem;
+            margin: 1rem 0 2rem 0;
+            max-width: 600px;
+            color: white;
+            font-family: 'Roboto', sans-serif;
+            text-shadow: none;
+        }
+
+        .ui-button {
+            background-color: transparent;
+            border: 2px solid var(--primary-color);
+            color: var(--primary-color);
+            padding: 1rem 2rem;
+            font-size: 1.5rem;
+            font-family: 'Orbitron', sans-serif;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px var(--primary-color);
+        }
+
+        .ui-button:hover {
+            background-color: var(--primary-color);
+            color: var(--background-color);
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 5;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-size: 1.2rem;
+        }
+
+        #hud-left, #hud-right {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        #hud-right {
+            align-items: flex-end;
+        }
+
+        #health-bar-container {
+            width: 250px;
+            height: 20px;
+            border: 2px solid var(--primary-color);
+        }
+        #health-bar {
+            background-color: var(--primary-color);
+            height: 100%;
+            width: 100%;
+            transition: width 0.2s linear;
+        }
+
+        #upgrade-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 40px;
+            border: 2px solid var(--primary-color);
+            box-shadow: 0 0 20px var(--primary-color);
+        }
+        
+        #upgrade-menu h2 {
+            font-size: 2.5rem;
+            margin: 0 0 10px 0;
+        }
+
+        .upgrade-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 500px;
+            font-size: 1.2rem;
+            font-family: 'Roboto', sans-serif;
+            text-shadow: none;
+            color: white;
+        }
+        
+        .upgrade-button {
+            padding: 10px 15px;
+            background-color: var(--scrap-color);
+            color: black;
+            border: none;
+            font-family: 'Orbitron', sans-serif;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .upgrade-button:hover:not(:disabled) {
+            background-color: #fff8a6;
+        }
+        .upgrade-button:disabled {
+            background-color: #555;
+            color: #888;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Canvas tempat game digambar -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Heads-Up Display (HUD) dalam game -->
+        <div id="hud" class="hidden">
+            <div id="hud-left">
+                <div id="health-bar-container">
+                    <div id="health-bar"></div>
+                </div>
+                <div id="scrap-display">Scrap: 0</div>
+            </div>
+            <div id="hud-right">
+                <div id="wave-display">Wave: 1</div>
+                <div id="score-display">Score: 0</div>
+            </div>
+        </div>
+
+        <!-- Layar Menu Utama -->
+        <div id="main-menu" class="ui-overlay">
+            <h1>GALACTIC ODYSSEY</h1>
+            <p>Bertahanlah dari gelombang musuh. Kumpulkan scrap untuk meningkatkan kapal Anda. Tekan 'P' untuk masuk ke menu upgrade di antara gelombang.</p>
+            <p>Gunakan tombol panah atau WASD untuk bergerak. Klik mouse untuk menembak.</p>
+            <button id="start-button" class="ui-button">Mulai Misi</button>
+        </div>
+
+        <!-- Layar Game Over -->
+        <div id="game-over-menu" class="ui-overlay hidden">
+            <h1>MISI GAGAL</h1>
+            <p id="final-score">Skor Akhir Anda: 0</p>
+            <button id="restart-button" class="ui-button">Coba Lagi</button>
+        </div>
+
+        <!-- Menu Upgrade -->
+        <div id="upgrade-screen" class="ui-overlay hidden">
+            <div id="upgrade-menu">
+                <h2 style="align-self: center;">Terminal Upgrade</h2>
+                <div id="upgrade-scrap-display" style="align-self: center; font-size: 1.5rem; margin-bottom: 20px;">Scrap Tersedia: 0</div>
+
+                <div class="upgrade-item">
+                    <span>- Kecepatan Tembak [+10%]</span>
+                    <button class="upgrade-button" data-upgrade="fireRate" id="upgrade-fireRate">100 Scrap</button>
+                </div>
+                <div class="upgrade-item">
+                    <span>- Kerusakan Peluru [+5]</span>
+                    <button class="upgrade-button" data-upgrade="bulletDamage" id="upgrade-bulletDamage">150 Scrap</button>
+                </div>
+                <div class="upgrade-item">
+                    <span>- Kecepatan Kapal [+5%]</span>
+                    <button class="upgrade-button" data-upgrade="playerSpeed" id="upgrade-playerSpeed">75 Scrap</button>
+                </div>
+                <div class="upgrade-item">
+                    <span>- Perbaiki & Tingkatkan Perisai [+20%]</span>
+                    <button class="upgrade-button" data-upgrade="maxHealth" id="upgrade-maxHealth">50 Scrap</button>
+                </div>
+
+                <button id="continue-button" class="ui-button" style="margin-top: 30px;">Lanjutkan ke Gelombang Berikutnya</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // GALACTIC ODYSSEY - GAME SCRIPT
+        // =========================================================================
+        
+        // --- Inisialisasi Canvas dan Konteks ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // --- Variabel State Game ---
+        let gameState = 'MENU'; // MENU, PLAYING, UPGRADE, GAME_OVER
+        let score = 0;
+        let wave = 1;
+        let scrap = 0;
+        let lastTime = 0;
+        
+        // --- Entitas Game ---
+        let player;
+        let enemies = [];
+        let bullets = [];
+        let particles = [];
+        let floatingTexts = [];
+        let stars = [];
+
+        // --- Input Handling ---
+        const keys = {};
+        const mouse = { x: 0, y: 0, down: false };
+
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+        window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        window.addEventListener('mousedown', e => { if (e.button === 0) mouse.down = true; });
+        window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+        
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            createStars();
+        });
+
+        // --- Manajemen UI ---
+        const mainMenu = document.getElementById('main-menu');
+        const gameOverMenu = document.getElementById('game-over-menu');
+        const upgradeScreen = document.getElementById('upgrade-screen');
+        const hud = document.getElementById('hud');
+        
+        document.getElementById('start-button').addEventListener('click', startGame);
+        document.getElementById('restart-button').addEventListener('click', startGame);
+        document.getElementById('continue-button').addEventListener('click', () => {
+            wave++;
+            changeState('PLAYING');
+            spawnWave();
+        });
+
+        // --- Audio Engine (Tone.js) ---
+        const synth = new Tone.Synth().toDestination();
+        const metalSynth = new Tone.MetalSynth({ frequency: 50, envelope: { attack: 0.001, decay: 0.1, release: 0.01 }, harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5 }).toDestination();
+        const noiseSynth = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.1, release: 0.1 } }).toDestination();
+        
+        const sound = {
+            shoot: () => synth.triggerAttackRelease("C5", "8n"),
+            explosion: () => noiseSynth.triggerAttackRelease("4n"),
+            hit: () => metalSynth.triggerAttackRelease("C2", "8n"),
+            upgrade: () => synth.triggerAttackRelease("G5", "16n"),
+        };
+
+        // =========================================================================
+        // KELAS-KELAS GAME (GAME CLASSES)
+        // =========================================================================
+
+        class Player {
+            constructor() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height / 2;
+                this.radius = 20;
+                this.color = 'white';
+                this.baseSpeed = 5;
+                this.speed = this.baseSpeed;
+                this.maxHealth = 100;
+                this.health = this.maxHealth;
+                this.angle = 0;
+                this.gunCooldown = 0;
+                this.baseFireRate = 10; // Tembakan per detik
+                this.fireRate = this.baseFireRate;
+                this.baseBulletDamage = 10;
+                this.bulletDamage = this.baseBulletDamage;
+                this.engineParticles = [];
+            }
+
+            update(deltaTime) {
+                // Rotasi menghadap mouse
+                this.angle = Math.atan2(mouse.y - this.y, mouse.x - this.x);
+
+                // Gerakan
+                let moveX = 0;
+                let moveY = 0;
+                if (keys['a'] || keys['arrowleft']) moveX -= 1;
+                if (keys['d'] || keys['arrowright']) moveX += 1;
+                if (keys['w'] || keys['arrowup']) moveY -= 1;
+                if (keys['s'] || keys['arrowdown']) moveY += 1;
+
+                const magnitude = Math.sqrt(moveX * moveX + moveY * moveY);
+                if (magnitude > 0) {
+                    this.x += (moveX / magnitude) * this.speed * (deltaTime / 16);
+                    this.y += (moveY / magnitude) * this.speed * (deltaTime / 16);
+                    this.spawnEngineParticle();
+                }
+                
+                // Batasi di dalam layar
+                this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(canvas.height - this.radius, this.y));
+
+                // Menembak
+                this.gunCooldown -= deltaTime;
+                if (mouse.down && this.gunCooldown <= 0) {
+                    this.shoot();
+                    this.gunCooldown = 1000 / this.fireRate;
+                }
+                
+                // Update partikel mesin
+                this.engineParticles.forEach((p, i) => p.update(i));
+            }
+
+            draw() {
+                // Gambar partikel mesin
+                this.engineParticles.forEach(p => p.draw());
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.moveTo(15, 0);
+                ctx.lineTo(-15, -12);
+                ctx.lineTo(-10, 0);
+                ctx.lineTo(-15, 12);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = var(--primary-color);
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+            
+            shoot() {
+                sound.shoot();
+                bullets.push(new Bullet(this.x, this.y, this.angle, this.bulletDamage));
+            }
+            
+            takeDamage(amount) {
+                this.health -= amount;
+                sound.hit();
+                createScreenShake(10, 0.2);
+                if (this.health <= 0) {
+                    this.health = 0;
+                    changeState('GAME_OVER');
+                }
+            }
+
+            spawnEngineParticle() {
+                const angle = this.angle + Math.PI + (Math.random() - 0.5) * 0.5;
+                this.engineParticles.push(new Particle(this.x - 15 * Math.cos(this.angle), this.y - 15 * Math.sin(this.angle), 3, 'orange', {
+                    x: Math.cos(angle) * Math.random() * 2,
+                    y: Math.sin(angle) * Math.random() * 2
+                }, 0.5));
+            }
+        }
+
+        class Bullet {
+            constructor(x, y, angle, damage) {
+                this.x = x;
+                this.y = y;
+                this.radius = 5;
+                this.color = var(--primary-color);
+                this.speed = 15;
+                this.angle = angle;
+                this.velocity = { x: Math.cos(angle) * this.speed, y: Math.sin(angle) * this.speed };
+                this.damage = damage;
+            }
+            update(deltaTime) {
+                this.x += this.velocity.x * (deltaTime / 16);
+                this.y += this.velocity.y * (deltaTime / 16);
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Enemy {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.initType();
+            }
+            
+            initType() {
+                switch(this.type) {
+                    case 'fighter':
+                        this.radius = 15;
+                        this.color = '#ff6b6b';
+                        this.health = 20 + wave * 5;
+                        this.speed = 2 + wave * 0.1;
+                        this.scrapValue = 10;
+                        this.scoreValue = 50;
+                        break;
+                    case 'cruiser':
+                        this.radius = 30;
+                        this.color = '#f06595';
+                        this.health = 100 + wave * 10;
+                        this.speed = 1 + wave * 0.05;
+                        this.scrapValue = 50;
+                        this.scoreValue = 200;
+                        this.gunCooldown = 2000;
+                        break;
+                }
+                this.maxHealth = this.health;
+            }
+
+            update(deltaTime) {
+                const angleToPlayer = Math.atan2(player.y - this.y, player.x - this.x);
+                this.x += Math.cos(angleToPlayer) * this.speed * (deltaTime / 16);
+                this.y += Math.sin(angleToPlayer) * this.speed * (deltaTime / 16);
+                
+                if(this.type === 'cruiser') {
+                    this.gunCooldown -= deltaTime;
+                    if(this.gunCooldown <= 0) {
+                        bullets.push(new Bullet(this.x, this.y, angleToPlayer, 10)); // Enemy bullet
+                        this.gunCooldown = 2000 - wave * 50;
+                    }
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Health bar
+                if (this.health < this.maxHealth) {
+                    ctx.fillStyle = 'red';
+                    ctx.fillRect(this.x - this.radius, this.y - this.radius - 10, this.radius * 2, 5);
+                    ctx.fillStyle = 'green';
+                    ctx.fillRect(this.x - this.radius, this.y - this.radius - 10, (this.radius * 2) * (this.health / this.maxHealth), 5);
+                }
+            }
+            
+            takeDamage(amount) {
+                this.health -= amount;
+                floatingTexts.push(new FloatingText(this.x, this.y, amount.toFixed(0), 'white', 20));
+                if (this.health <= 0) {
+                    createExplosion(this.x, this.y, this.radius);
+                    score += this.scoreValue;
+                    scrap += this.scrapValue;
+                    floatingTexts.push(new FloatingText(this.x, this.y + 20, `+${this.scrapValue} Scrap`, var(--scrap-color), 22));
+                    return true; // Is dead
+                }
+                return false;
+            }
+        }
+        
+        class Particle {
+            constructor(x, y, radius, color, velocity, life) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+                this.life = life || 1; // life in seconds
+                this.initialLife = this.life;
+                this.alpha = 1;
+            }
+            
+            update(index) {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.life -= 1/60; // Assuming 60fps
+                this.alpha = this.life / this.initialLife;
+                if (this.life <= 0) {
+                    if (this.owner) this.owner.splice(index, 1);
+                    else particles.splice(index, 1);
+                }
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class FloatingText {
+            constructor(x, y, text, color, size) {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.color = color;
+                this.size = size;
+                this.life = 1; // in seconds
+                this.alpha = 1;
+            }
+            
+            update(index) {
+                this.y -= 1;
+                this.life -= 1/60;
+                this.alpha = this.life;
+                if(this.life <= 0) {
+                    floatingTexts.splice(index, 1);
+                }
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.font = `bold ${this.size}px Orbitron`;
+                ctx.textAlign = 'center';
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.restore();
+            }
+        }
+        
+        // =========================================================================
+        // FUNGSI UTAMA GAME (CORE GAME FUNCTIONS)
+        // =========================================================================
+
+        function startGame() {
+            score = 0;
+            wave = 1;
+            scrap = 0;
+            player = new Player();
+            enemies = [];
+            bullets = [];
+            particles = [];
+            floatingTexts = [];
+            spawnWave();
+            changeState('PLAYING');
+        }
+
+        function spawnWave() {
+            for (let i = 0; i < wave * 3; i++) {
+                const side = Math.floor(Math.random() * 4);
+                let x, y;
+                if (side === 0) { x = -50; y = Math.random() * canvas.height; } // Left
+                else if (side === 1) { x = canvas.width + 50; y = Math.random() * canvas.height; } // Right
+                else if (side === 2) { y = -50; x = Math.random() * canvas.width; } // Top
+                else { y = canvas.height + 50; x = Math.random() * canvas.width; } // Bottom
+                
+                const type = (wave > 2 && Math.random() < 0.3) ? 'cruiser' : 'fighter';
+                enemies.push(new Enemy(x, y, type));
+            }
+        }
+        
+        function update(deltaTime) {
+            if (gameState !== 'PLAYING') return;
+
+            player.update(deltaTime);
+            enemies.forEach(e => e.update(deltaTime));
+            bullets.forEach(b => b.update(deltaTime));
+            particles.forEach((p, i) => p.update(i));
+            floatingTexts.forEach((ft, i) => ft.update(i));
+
+            handleCollisions();
+            
+            // Hapus peluru yang keluar layar
+            bullets = bullets.filter(b => b.x > 0 && b.x < canvas.width && b.y > 0 && b.y < canvas.height);
+            
+            // Cek kondisi gelombang selesai
+            if (enemies.length === 0) {
+                changeState('UPGRADE');
+            }
+            
+            updateScreenShake(deltaTime);
+        }
+        
+        function handleCollisions() {
+            // Peluru pemain vs Musuh
+            bullets.forEach((bullet, bIndex) => {
+                if(bullet.damage > 0) { // Hanya peluru pemain
+                    enemies.forEach((enemy, eIndex) => {
+                        const dist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+                        if (dist < bullet.radius + enemy.radius) {
+                            if (enemy.takeDamage(bullet.damage)) {
+                                enemies.splice(eIndex, 1);
+                            }
+                            bullets.splice(bIndex, 1);
+                        }
+                    });
+                }
+            });
+            
+            // Musuh vs Pemain
+            enemies.forEach((enemy, eIndex) => {
+                const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (dist < player.radius + enemy.radius) {
+                    player.takeDamage(20);
+                    if (enemy.takeDamage(1000)) { // Musuh hancur saat menabrak
+                         enemies.splice(eIndex, 1);
+                    }
+                }
+            });
+        }
+        
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawStars();
+            
+            if (gameState === 'PLAYING' || gameState === 'UPGRADE') {
+                 player.draw();
+                 enemies.forEach(e => e.draw());
+                 bullets.forEach(b => b.draw());
+                 particles.forEach(p => p.draw());
+                 floatingTexts.forEach(ft => ft.draw());
+            }
+            
+            // Efek screen shake
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+
+            update(deltaTime);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // =========================================================================
+        // FUNGSI BANTUAN & EFEK (HELPERS & EFFECTS)
+        // =========================================================================
+
+        function createExplosion(x, y, radius) {
+            sound.explosion();
+            for (let i = 0; i < radius * 2; i++) {
+                particles.push(new Particle(x, y, Math.random() * 3 + 1, `hsl(${Math.random() * 60 + 30}, 100%, 50%)`, {
+                    x: (Math.random() - 0.5) * Math.random() * 10,
+                    y: (Math.random() - 0.5) * Math.random() * 10
+                }));
+            }
+        }
+        
+        function createStars() {
+            stars = [];
+            for(let i=0; i<200; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 1.5,
+                    alpha: Math.random() * 0.5 + 0.5
+                });
+            }
+        }
+
+        function drawStars() {
+            stars.forEach(star => {
+                ctx.save();
+                ctx.globalAlpha = star.alpha;
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+        
+        let shakeAmount = 0, shakeTimer = 0;
+        function createScreenShake(amount, time) {
+            shakeAmount = amount;
+            shakeTimer = time;
+        }
+        
+        function updateScreenShake(deltaTime) {
+            if(shakeTimer > 0) {
+                shakeTimer -= deltaTime / 1000;
+                const x = (Math.random() - 0.5) * shakeAmount;
+                const y = (Math.random() - 0.5) * shakeAmount;
+                ctx.save();
+                ctx.translate(x, y);
+            } else {
+                 ctx.save();
+            }
+        }
+
+        function changeState(newState) {
+            gameState = newState;
+            mainMenu.classList.add('hidden');
+            gameOverMenu.classList.add('hidden');
+            upgradeScreen.classList.add('hidden');
+            hud.classList.add('hidden');
+
+            if (newState === 'MENU') mainMenu.classList.remove('hidden');
+            if (newState === 'PLAYING') hud.classList.remove('hidden');
+            if (newState === 'UPGRADE') { upgradeScreen.classList.remove('hidden'); updateUpgradeMenu(); }
+            if (newState === 'GAME_OVER') {
+                document.getElementById('final-score').innerText = `Skor Akhir Anda: ${score}`;
+                gameOverMenu.classList.remove('hidden');
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('health-bar').style.width = `${(player.health / player.maxHealth) * 100}%`;
+            document.getElementById('scrap-display').innerText = `Scrap: ${scrap}`;
+            document.getElementById('wave-display').innerText = `Wave: ${wave}`;
+            document.getElementById('score-display').innerText = `Score: ${score}`;
+        }
+        
+        // --- Logika Upgrade ---
+        const upgradeCosts = {
+            fireRate: 100,
+            bulletDamage: 150,
+            playerSpeed: 75,
+            maxHealth: 50,
+        };
+        
+        document.querySelectorAll('.upgrade-button').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const upgradeType = e.target.dataset.upgrade;
+                const cost = upgradeCosts[upgradeType];
+                if(scrap >= cost) {
+                    scrap -= cost;
+                    applyUpgrade(upgradeType);
+                    sound.upgrade();
+                    upgradeCosts[upgradeType] = Math.floor(cost * 1.5); // Harga naik
+                    updateUpgradeMenu();
+                }
+            });
+        });
+
+        function applyUpgrade(type) {
+             switch(type) {
+                case 'fireRate': player.fireRate *= 1.10; break;
+                case 'bulletDamage': player.bulletDamage += 5; break;
+                case 'playerSpeed': player.speed *= 1.05; break;
+                case 'maxHealth': 
+                    player.maxHealth *= 1.20; 
+                    player.health += player.maxHealth * 0.5; // Perbaiki juga
+                    if(player.health > player.maxHealth) player.health = player.maxHealth;
+                    break;
+            }
+        }
+
+        function updateUpgradeMenu() {
+            document.getElementById('upgrade-scrap-display').innerText = `Scrap Tersedia: ${scrap}`;
+            for (const type in upgradeCosts) {
+                const button = document.getElementById(`upgrade-${type}`);
+                button.innerText = `${upgradeCosts[type]} Scrap`;
+                button.disabled = scrap < upgradeCosts[type];
+            }
+        }
+
+        // Interval untuk memperbarui HUD agar tidak terlalu sering
+        setInterval(() => {
+            if(gameState === 'PLAYING') {
+                updateHUD();
+            }
+        }, 100);
+
+        // --- Inisialisasi dan Mulai Game Loop ---
+        createStars();
+        requestAnimationFrame(gameLoop);
+
+    </script>
+</body>
+</html>
